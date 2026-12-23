@@ -31,7 +31,7 @@ def test_load_project_is_strict(project, tmp_path):
 def test_prompt_fills_project_fields_and_leaves_other_braces(project):
     text = prompts.render("zero_shot", project)
     assert project.config.research_question in text
-    assert "## Required claims\n- `n_rows`: Number of rows" in text
+    assert "### Required claims\n\n- `n_rows`: Number of rows" in text
     assert 'df = pd.read_csv("data/tiny_dataset.csv")' in text
     assert '{"cells": [{"type"' in text  # the JSON example is not a placeholder
     assert "expected" not in text.lower()  # nothing from the answer key

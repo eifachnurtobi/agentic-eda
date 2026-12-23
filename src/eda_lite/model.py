@@ -166,7 +166,7 @@ def _chunks(url: str, payload: dict, deadline: float, timeout_s: float):
                 yield chunk
                 if chunk.get("done"):
                     return
-                if time.monotonic() > deadline:
+                if time.monotonic() >= deadline:
                     raise _StreamFailure("timeout", f"no complete response within {timeout_s:.0f}s")
     except requests.Timeout:
         raise _StreamFailure("timeout", f"no response within {timeout_s:.0f}s") from None
@@ -180,7 +180,7 @@ def _raw_prompt(messages: list[dict], thinking: str) -> str:
     reasoning cut off and closed, so the model continues with the answer itself."""
     turns = "".join(f"<|im_start|>{m['role']}\n{m['content']}<|im_end|>\n" for m in messages)
     reasoning = thinking.strip()
-    return f"{turns}<|im_start|>assistant\n{reasoning}\n\n{BUDGET_NOTE}\n</think>\n\n"
+    return f"{turns}<|im_start|>assistant\n<think>\n{reasoning}\n\n{BUDGET_NOTE}\n</think>\n\n"
 
 
 def parse_cells(text: str) -> list[dict]:
