@@ -11,25 +11,25 @@ fixed, and the CLI takes no paths:
 
 | What | Where |
 |---|---|
-| projects | `projects/<project_id>/` (`stix_flares`, `stix_flares_simple`, `stix_flares_extensive`); the CLI takes the ID |
+| projects | `projects/<project_id>/` (`stix_flares`); the CLI takes the ID |
 | prompts | `src/eda_lite/prompts/<pattern>.md`: each pattern uses its own template |
 | runs | `runs/` |
 
 ```bash
-cd eda-lite
-uv sync                                                   # Python 3.12; Docker and Ollama running
-uv run eda-lite prompt stix_flares_simple --pattern zero_shot     # the filled prompt, no model call
-uv run eda-lite run stix_flares_simple --pattern zero_shot        # one run per seed in project.yaml
-uv run eda-lite run stix_flares_simple --pattern zero_shot --seeds 1 2
-uv run eda-lite trace [call] [--seed N]                   # timelines of a call's seeds (default: latest)
-uv run eda-lite compare [call]                            # latest call's prompt vs. the others
-uv run pytest                                             # unit tests; `-m docker` for end to end
+cd agentic-eda
+python -m pip install -r requirements.txt                                                   # Python 3.12; Docker and Ollama running
+python -m eda_lite.cli prompt stix_flares --pattern zero_shot     # the filled prompt, no model call
+python -m eda_lite.cli run stix_flares --pattern zero_shot        # one run per seed in project.yaml
+python -m eda_lite.cli run stix_flares --pattern zero_shot --seeds 1 2
+python -m eda_lite.cli trace [call] [--seed N]                   # timelines of a call's seeds (default: latest)
+python -m eda_lite.cli compare [call]                            # latest call's prompt vs. the others
+python -m pytest                                             # unit tests; `-m docker` for end to end
 ```
 
 `zero_shot` is the default pattern, so `--pattern zero_shot` may be omitted:
 
 ```bash
-uv run eda-lite run stix_flares_simple
+python -m eda_lite.cli run stix_flares
 ```
 
 ## How it works
@@ -161,7 +161,7 @@ cell), which writes `artifacts/findings.json` as `{claim_id: value}`. Plots go t
 **pass**, **fail** or **missing**, by one rule: text and whole numbers must match exactly,
 and other numbers must be within 0.1% (relative). The score is the share of claims that pass.
 `answers.yaml` must name exactly the claims in `project.yaml`, or no run starts. To check it
-against the data, run `uv run python projects/<id>/evaluation_spec/reference_analysis.py`.
+against the data, run `python projects/<id>/evaluation_spec/reference_analysis.py`.
 
 ## What eda-lite leaves out, compared with eda-agent
 

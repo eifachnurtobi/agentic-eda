@@ -1,9 +1,9 @@
-﻿import pandas as pd
+import pandas as pd
 from pathlib import Path
 
 folder = Path("runs/stix_development_summary")
 
-review = pd.read_csv("evaluation/ai_review.csv")
+review = pd.read_csv("evaluation/review.csv")
 judge = pd.read_csv(folder / "judge_v2/judge_details.csv")
 
 criteria = [
