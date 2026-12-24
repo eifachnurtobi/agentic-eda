@@ -63,16 +63,25 @@ def chat(
     timeout_s: float,
 ) -> tuple[dict, dict]:
 
-    options = {"temperature": config.temperature, "num_ctx": config.num_ctx, "seed": seed}
-    payload = {
+    common = {
         "model": config.name,
-        "messages": messages,
         "stream": True,
-        "think": config.think,
-        "options": options,
+        "options": {
+            "temperature": config.temperature,
+            "num_ctx": config.num_ctx,
+            "seed": seed,
+        },
     }
+
     if schema is not None:
-        payload["format"] = schema
+        common["format"] = schema
+
+    payload = {
+        **common,
+        "messages": messages,
+        "think": config.think,
+    }
+
     budget = config.thinking_budget if config.think else None
     deadline = time.monotonic() + timeout_s
     thinking, content, final, continuation = [], [], None, None
@@ -116,14 +125,11 @@ def chat(
             phase("chat", started, thinking_tokens=len(thinking), stopped_by="thinking_budget")
             endpoint, started = "generate", time.monotonic()
             continuation = {
-                "model": config.name,
+                **common,
                 "prompt": _raw_prompt(messages, "".join(thinking)),
                 "raw": True,
-                "stream": True,
-                "options": options,
             }
-            if schema is not None:
-                continuation["format"] = schema
+
             url = f"{config.base_url}/api/generate"
             for chunk in _chunks(url, continuation, deadline, timeout_s):
                 if chunk.get("response"):
