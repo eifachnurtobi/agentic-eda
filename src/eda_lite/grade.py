@@ -49,7 +49,9 @@ def matches(expected, actual) -> bool:
 
 def grade(run_dir: Path, project: Project) -> dict:
 
-    answers, findings = load_answers(project), load_findings(run_dir / FINDINGS)
+    answers = load_answers(project)
+    findings = load_findings(run_dir / FINDINGS)
+
     claims = []
     for claim_id in project.config.claims:
         expected = answers[claim_id]
@@ -72,11 +74,17 @@ def grade(run_dir: Path, project: Project) -> dict:
 
 def read_trace(run_dir: Path) -> list[dict]:
     path = run_dir / TRACE
-    return (
-        [json.loads(line) for line in path.read_text().splitlines() if line]
-        if path.exists()
-        else []
-    )
+
+    if not path.exists():
+        return []
+
+    events = []
+
+    for line in path.read_text().splitlines():
+        if line.strip():
+            events.append(json.loads(line))
+
+    return events
 
 
 def metrics(events: list[dict]) -> dict:
@@ -87,7 +95,8 @@ def metrics(events: list[dict]) -> dict:
     first_error, detail = _first_error(events)
     wall = 0.0
     if events:
-        first, last = (datetime.fromisoformat(events[i]["ts"]) for i in (0, -1))
+        first = datetime.fromisoformat(events[0]["ts"])
+        last = datetime.fromisoformat(events[-1]["ts"])
         wall = round((last - first).total_seconds(), 3)
     return {
         "model_calls": len(calls),

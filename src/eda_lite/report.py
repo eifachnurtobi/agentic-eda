@@ -177,7 +177,7 @@ def compare(target: Path, runs_root: Path) -> str:
             f"Dataset   {info['dataset_sha'][:7]} · answers {info['answers_sha'][:7]}",
             f"Call      {target.name} (prompt {info['prompt_sha'][:7]})",
             "Means are over seeds (a call's seeds, or all seeds with that prompt).",
-            "Score = share of claims correct; a failed seed counts as 0. Perfect score = seeds",
+            "Score = share of correct claims, including partial results. Perfect score = seeds",
             "with every claim correct, out of all seeds.",
         ]
     )
