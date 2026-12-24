@@ -1,4 +1,5 @@
 import json
+from eda_lite.prompts import find_prompt
 from eda_lite.tools import inspect_dataset
 from eda_lite.grade import grade
 from eda_lite.grade import FINDINGS, load_findings
@@ -21,6 +22,13 @@ def reflection(run: Run) -> None:
     if revised.notebook:
         run.execute(revised, step="execute")
 
+
+def incorrect_claim_ids(checks: dict) -> list[str]:
+    return [
+        claim["claim_id"]
+        for claim in checks["claims"]
+        if claim["status"] == "fail"
+    ]
 
 
 def collect_feedback(run: Run, result) -> str:
@@ -78,7 +86,6 @@ def reflection_feedback(run: Run) -> None:
         run.log("revision_failed", reason="No valid revised notebook")
 
 
-
 def reflection_loop(run: Run) -> None:
     answer = run.ask(run.prompt("zero_shot"), step="generate")
 
@@ -91,11 +98,7 @@ def reflection_loop(run: Run) -> None:
 
         checks = grade(run.dir, run.project)
 
-        wrong = [
-            claim["claim_id"]
-            for claim in checks["claims"]
-            if claim["status"] == "fail"
-        ]
+        wrong = incorrect_claim_ids(checks)
 
         feedback = collect_feedback(run, result)
         feedback += "\nIncorrect claims: " + (", ".join(wrong) or "None")
@@ -123,6 +126,15 @@ def reflection_loop(run: Run) -> None:
 
         answer = run.ask(prompt, step=f"revise_{attempt}")
 
+
+def dataset_preview(run: Run) -> str:
+    columns = inspect_dataset(run.project.dataset_path)["columns"]
+
+    for name, info in columns.items():
+        if "filename" in name.lower() or "path" in name.lower():
+            info.pop("examples", None)
+
+    return json.dumps(columns)
 
 
 def tool_use(run: Run) -> None:
@@ -183,15 +195,7 @@ def tool_use(run: Run) -> None:
             return
 
         if choice == "inspect_dataset":
-            columns = inspect_dataset(
-                run.project.dataset_path
-            )["columns"]
-
-            for name, info in columns.items():
-                if "filename" in name.lower() or "path" in name.lower():
-                    info.pop("examples", None)
-
-            preview = "\nDataset preview:\n" + json.dumps(columns)
+            preview = "\nDataset preview:\n" + dataset_preview(run)
             inspected = True
 
         elif choice == "review_claims":
@@ -233,17 +237,20 @@ def tool_use(run: Run) -> None:
             latest += "\nErrors: " + json.dumps(errors[:2])
 
 
+def ask_notebook(run: Run, prompt: str, step: str):
+    answer = run.ask(prompt, step=step)
+
+    if not answer.notebook:
+        role = step.replace("_", " ").title()
+        raise ValueError(f"{role} failed")
+
+    return answer
+
 
 def multi_sequential(run: Run) -> None:
-    columns = inspect_dataset(run.project.dataset_path)["columns"]
-
-    for name, info in columns.items():
-        if "filename" in name.lower() or "path" in name.lower():
-            info.pop("examples", None)
-
     task = run.prompt(
         "multi_sequential",
-        preview=json.dumps(columns),
+        preview=dataset_preview(run),
     )
 
     # Planner
@@ -257,40 +264,29 @@ def multi_sequential(run: Run) -> None:
         raise ValueError("Planner failed")
 
     # Coder
-    draft = run.ask(
+    draft = ask_notebook(
+        run,
         task + "\nCoder: Implement this plan as a notebook.\n"
         + plan.text,
         step="coder",
     )
 
-    if not draft.notebook:
-        raise ValueError("Coder failed")
-
     # Reviewer
-    review = run.ask(
+    review = ask_notebook(
+        run,
         task + "\nReviewer: Check all claims, syntax and column names. "
         "Return the complete corrected notebook.\n"
         + draft.text,
         step="reviewer",
     )
 
-    if not review.notebook:
-        raise ValueError("Reviewer failed")
-
     run.execute(review, step="execute")
 
 
-
 def multi_feedback(run: Run) -> None:
-    columns = inspect_dataset(run.project.dataset_path)["columns"]
-
-    for name, info in columns.items():
-        if "filename" in name.lower() or "path" in name.lower():
-            info.pop("examples", None)
-
     task = run.prompt(
         "multi_feedback",
-        preview=json.dumps(columns),
+        preview=dataset_preview(run),
     )
 
     # Planner
@@ -322,46 +318,19 @@ def multi_feedback(run: Run) -> None:
         raise ValueError("Planner failed")
 
     # Coder
-    task += """
-## Notebook requirements
+    task += find_prompt("multi_feedback_requirements").read_text(encoding="utf-8")
 
-The setup cell has already loaded the dataset into df.
-The libraries pd, np, plt and sns are available.
-
-- Start directly with the analysis.
-- Never read another file or reload the dataset.
-- Never replace df with another DataFrame.
-- Do not repeat imports or setup functions.
-- Do not hide errors with empty fallback datasets.
-- Use separate code cells for independent calculations.
-- Answer every claim using report("claim_id", value).
-- Create plots using report_plot("name").
-- Do not use plt.show().
-- Include short markdown explanations.
-- Answer the research question.
-
-Return the complete notebook as valid JSON only.
-
-{"cells": [{"type": "code", "content": "..."}, {"type": "markdown", "content": "..."}]}
-"""
-
-    draft = run.ask(
+    draft = ask_notebook(
+        run,
         task + "\nCoder: Implement this plan.\n" + plan.text,
         step="coder",
     )
-
-    if not draft.notebook:
-        raise ValueError("Coder failed")
 
     # Execute and evaluate draft
     result = run.execute(draft, step="execute_draft")
     checks = grade(run.dir, run.project)
 
-    wrong = [
-        c["claim_id"]
-        for c in checks["claims"]
-        if c["status"] == "fail"
-    ]
+    wrong = incorrect_claim_ids(checks)
 
     feedback = collect_feedback(run, result)
     feedback += "\nIncorrect claims: " + json.dumps(wrong)
@@ -374,7 +343,8 @@ Return the complete notebook as valid JSON only.
     })
 
     # Reviewer
-    review = run.ask(
+    review = ask_notebook(
+        run,
         task
         + "\nReviewer: Check the calculations against each claim. "
         + "Identify the root cause of each error. Check whether the original dataset was overwritten. Remove unnecessary data loading. Correct missing and incorrect claims. Preserve correct calculations.\n"
@@ -384,49 +354,36 @@ Return the complete notebook as valid JSON only.
         step="reviewer",
     )
 
-    if not review.notebook:
-        raise ValueError("Reviewer failed")
-
     run.execute(review, step="execute_review")
 
 
-
 def multi_collaborative(run: Run) -> None:
-    columns = inspect_dataset(run.project.dataset_path)["columns"]
-
-    for name, info in columns.items():
-        if "filename" in name.lower() or "path" in name.lower():
-            info.pop("examples", None)
-
     task = run.prompt(
         "multi_collaborative",
-        preview=json.dumps(columns),
+        preview=dataset_preview(run),
     )
 
     # Analyst A
-    a = run.ask(
+    a = ask_notebook(
+        run,
         task
         + "\nAnalyst A: Solve the full task. "
         + "Focus on aggregation and denominators.",
         step="analyst_a",
     )
 
-    if not a.notebook:
-        raise ValueError("Analyst A failed")
-
     # Analyst B
-    b = run.ask(
+    b = ask_notebook(
+        run,
         task
         + "\nAnalyst B: Solve the full task. "
         + "Focus on data types and missing values.",
         step="analyst_b",
     )
 
-    if not b.notebook:
-        raise ValueError("Analyst B failed")
-
     # Coordinator
-    final = run.ask(
+    final = ask_notebook(
+        run,
         task
         + "\nCoordinator: Compare both drafts. "
         + "Resolve differences using the claim definitions. "
@@ -435,9 +392,6 @@ def multi_collaborative(run: Run) -> None:
         + "\nDraft B:\n" + b.text,
         step="coordinator",
     )
-
-    if not final.notebook:
-        raise ValueError("Coordinator failed")
 
     run.execute(final, step="execute")
 

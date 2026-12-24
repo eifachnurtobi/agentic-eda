@@ -1,4 +1,4 @@
-﻿import json
+import json
 from pathlib import Path
 import pandas as pd
 
@@ -101,7 +101,7 @@ def main():
         avg_output=("output_tokens", "mean"),
     )
 
-    summary.insert(1, "score_pct", 100 * summary.correct / 85)
+    summary.insert(1, "score_pct", 100 * summary.correct / (17 * runs.groupby('method').size()))
 
     print("\n=== EVALUATION ===\n")
     print(summary.round(2).to_string())

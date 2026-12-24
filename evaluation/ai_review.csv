@@ -1,0 +1,17 @@
+id,question,data,plots,interpretation,clarity,conclusion,method,seed
+N01,3,3,2,1,2,1,multi_sequential,46
+N02,0,1,0,0,2,0,multi_feedback,44
+N03,2,3,0,0,3,0,tool_use,42
+N04,1,2,0,0,3,0,reflection_feedback,45
+N05,1,2,0,1,2,1,multi_collaborative,46
+N06,1,2,0,1,2,1,multi_collaborative,42
+N07,3,3,1,0,4,0,tool_use,46
+N08,3,3,0,0,4,0,multi_sequential,43
+N09,3,3,3,0,3,0,reflection,46
+N10,0,1,0,0,2,0,multi_feedback,43
+N11,0,0,0,0,0,0,zero_shot,42
+N12,4,3,3,0,4,0,reflection_feedback,46
+N13,0,0,0,0,0,0,zero_shot,43
+N14,0,0,0,0,0,0,reflection_loop,42
+N15,4,3,3,0,4,0,reflection_loop,46
+N16,0,0,0,0,0,0,reflection,42
