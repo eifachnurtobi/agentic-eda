@@ -127,6 +127,26 @@ class Run:
 
         return prompts.render(name or self.default_prompt, self.project, **extra)
 
+    def _save_response(self, answer: Answer, number: str, cells: bool) -> str:
+        base = f"{LOGS}/response_{number}"
+
+        if not cells:
+            return self.save(base + ".md", answer.text)
+
+        answer.cells = parse_cells(answer.text)
+
+        notebook = build_notebook(
+            answer.cells,
+            prompts.setup_code(self.project)
+        )
+
+        answer.notebook = self.save(
+            base + ".ipynb",
+            nbformat.writes(notebook)
+        )
+
+        return answer.notebook
+
     def ask(
         self,
         prompt: str | list[dict],
@@ -166,14 +186,7 @@ class Run:
                 "input_tokens": body.get("prompt_eval_count"),
                 "output_tokens": body.get("eval_count"),
             }
-            if cells:
-                answer.cells = parse_cells(answer.text)
-                notebook = build_notebook(answer.cells, prompts.setup_code(self.project))
-                event["response"] = answer.notebook = self.save(
-                    f"{LOGS}/response_{number}.ipynb", nbformat.writes(notebook)
-                )
-            else:
-                event["response"] = self.save(f"{LOGS}/response_{number}.md", answer.text)
+            event["response"] = self._save_response(answer, number, cells)
         except ModelError as error:
             answer.error = error
             record["error"] = event["error"] = {"kind": error.kind, "message": str(error)}
@@ -205,7 +218,6 @@ class Run:
     def execute(self, answer: Answer, *, step: str = "execute") -> Execution:
 
         self.executions += 1
-        number = f"{self.executions:03d}"
         artifacts = self.path("artifacts")
         shutil.rmtree(artifacts, ignore_errors=True)
         result = run_notebook(
@@ -215,6 +227,19 @@ class Run:
             nbformat.write(result.executed, self.path("result.ipynb"))
         else:
             shutil.copyfile(self.path(answer.notebook), self.path("result.ipynb"))
+
+        self._log_execution(answer, result, step, artifacts)
+        return result
+
+
+    def _log_execution(
+        self,
+        answer: Answer,
+        result: Execution,
+        step: str,
+        artifacts: Path,
+    ) -> None:
+        number = f"{self.executions:03d}"
 
         for cell in result.cells:
             self.log(
@@ -242,7 +267,6 @@ class Run:
             artifacts=sorted(p.name for p in artifacts.rglob("*") if p.is_file()),
             **streams,
         )
-        return result
 
 
 Pattern = Callable[[Run], None]
