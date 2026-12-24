@@ -133,6 +133,7 @@ class Run:
         *,
         step: str = "generate",
         cells: bool = True,
+        schema: dict | None = None,
     ) -> Answer:
 
         if self.calls >= self.config.budgets.max_model_calls:
@@ -156,7 +157,7 @@ class Run:
                 messages,
                 self.config.model,
                 seed=self.seed,
-                schema=CELLS_SCHEMA if cells else None,
+                schema=CELLS_SCHEMA if cells else schema,
                 timeout_s=timeout_s,
             )
             body = record["response"]
