@@ -53,4 +53,8 @@ def prompt_sha(name: str) -> str:
 
     digest = hashlib.sha256(find_prompt(name).read_bytes())
     digest.update((PROMPTS_DIR / "setup_cell.py").read_bytes())
+
+    if name == "multi_feedback":
+        requirements = find_prompt("multi_feedback_requirements")
+        digest.update(requirements.read_bytes())
     return digest.hexdigest()[:12]
