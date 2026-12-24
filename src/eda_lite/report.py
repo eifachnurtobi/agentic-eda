@@ -130,17 +130,19 @@ def compare(target: Path, runs_root: Path) -> str:
         other = _read(path) | {"config_sha": _config_sha(path.parent)}
         if any(other.get(key) != info.get(key) for key in same) or "ended_at" not in other:
             continue
-        seeds = sorted(
-            (
-                {
-                    "seed": _read(d / RUN_INFO).get("seed"),
-                    "score": _read(d / CHECKS).get("score", 0),
-                }
-                | _read(d / METRICS)
-                for d in path.parent.glob("seed_*")
-            ),
-            key=lambda row: row["seed"],
-        )
+        seeds = []
+
+        for folder in path.parent.glob("seed_*"):
+            row = {
+                "seed": _read(folder / RUN_INFO).get("seed"),
+                "score": _read(folder / CHECKS).get("score", 0),
+            }
+
+            row.update(_read(folder / METRICS))
+            seeds.append(row)
+
+        seeds.sort(key=lambda row: row["seed"])
+
         calls[path.parent.name] = (other["prompt_sha"], seeds)
 
     by_prompt: dict[str, list[dict]] = {}
