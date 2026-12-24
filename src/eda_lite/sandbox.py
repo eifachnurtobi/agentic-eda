@@ -94,19 +94,26 @@ def run_notebook(
             (Path(exchange), f"{WORKDIR}/exec", "rw"),
         ]
         command = [
-            *("python", "/opt/eda/nb_executor.py", f"{WORKDIR}/input.ipynb", f"{WORKDIR}/exec"),
-            *("--cell-timeout", str(execution.code_timeout_s)),
+            "python",
+            "/opt/eda/nb_executor.py",
+            f"{WORKDIR}/input.ipynb",
+            f"{WORKDIR}/exec",
+            "--cell-timeout",
+            str(execution.code_timeout_s),
         ]
+
         exit_code, stdout, stderr, duration_s = _run_container(
             command, mounts, execution.cpus, execution.memory, timeout_s
         )
         journal = Path(exchange) / "journal.jsonl"
         executed = Path(exchange) / "executed.ipynb"
-        cells = (
-            [json.loads(line) for line in journal.read_text().splitlines() if line]
-            if (journal.exists())
-            else []
-        )
+        cells = []
+
+        if journal.exists():
+            for line in journal.read_text().splitlines():
+                if line.strip():
+                    cells.append(json.loads(line))
+
         result = nbformat.read(executed, as_version=4) if executed.exists() else None
 
     status = "killed" if exit_code is None else STATUS_BY_EXIT_CODE.get(exit_code, "error")
