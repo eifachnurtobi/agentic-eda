@@ -12,15 +12,15 @@ seeds: [80085, 42069, 43, 21, 100.0]
 claims:
   n_flares: Number of rows (flares) in the dataset.
   n_duplicate_flare_ids: Number of rows whose `flare_id` repeats an earlier row.
-  n_months: Number of distinct calendar months (YYYY-MM) that contain at least one flare.
-  busiest_month: The calendar month with the most flares, as text in the form YYYY-MM.
+  n_months: Number of distinct calendar months (YYYY-MM) derived from peak_UTC that contain at least one flare.
+  busiest_month: The calendar month with the most flares based on peak_UTC, formatted as YYYY-MM.
   busiest_month_count: Number of flares in the busiest calendar month.
   flares_2021: Number of flares with peak time in calendar year 2021.
   flares_2022: Number of flares with peak time in calendar year 2022.
   flares_2023: Number of flares with peak time in calendar year 2023.
   flares_2024: Number of flares with peak time in calendar year 2024.
   flares_2025: Number of flares with peak time in calendar year 2025.
-  n_strong_flares: Number of strong flares in the whole dataset.
+  n_strong_flares: Number of strong flares. A flare is strong when goes_estimated_mean_class starts with M or X. Use the STIX estimate, not GOES_class_time_of_flare.
   strong_share_overall: Strong flares divided by all flares, as a fraction between 0 and 1.
   strong_share_2021: Fraction of the flares of calendar year 2021 that are strong.
   strong_share_2022: Fraction of the flares of calendar year 2022 that are strong.
